@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["cogbox-sim", "cogboxd", "syncro-common", "tierod-sim", "tierodd", "xferd"]
+
+# Local co-dev: uncomment while protocol developed pre-tag
+# [patch."https://git.dbl.sh/deadbandinc/syncro-protocol"]
+# syncro-protocol = { path = "../syncro-protocol" }
+
+[workspace.dependencies]
+syncro-protocol = { git = "https://git.dbl.sh/deadbandinc/syncro-protocol", tag = "v0.8.0" }
+# Pinned from Damper/Inertia condition payload (PR #169) (waiting on 0.14 release)
+evdev = { git = "https://github.com/emberian/evdev", rev = "f90916dbecaf46efd54df27ac19d839d2c499dff" }
+libc = "0.2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-or-later"
+
+# Small, fast, no unwinder on the board.
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+strip = true

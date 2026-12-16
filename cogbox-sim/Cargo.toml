@@ -1,0 +1,10 @@
+[package]
+name = "cogbox-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "H-pattern gate simulation: joystick + telemetry -> FFB, gear."
+
+[dependencies]
+syncro-protocol.workspace = true
+# only std, no I/O

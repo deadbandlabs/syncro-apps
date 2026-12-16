@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+[Unit]
+Description=Syncro XFER file transfer daemon
+# /run/syncro/hid/xfer
+After=usb-gadget.service
+Requires=usb-gadget.service
+# Spool: /tmp/syncro-xfer
+RequiresMountsFor=/tmp
+# Retry forever while hid/xfer is absent
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/xferd
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

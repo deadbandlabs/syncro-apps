@@ -1,0 +1,17 @@
+[package]
+name = "tierodd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Tierod device daemon: HID PID wheel bridge and I/O shell for tierod-sim."
+
+[[bin]]
+name = "tierodd"
+path = "src/main.rs"
+
+[dependencies]
+tierod-sim = { path = "../tierod-sim" }
+# evdev wheel discovery, axis/button read, force feedback
+evdev.workspace = true
+libc.workspace = true
+syncro-common = { path = "../syncro-common" }

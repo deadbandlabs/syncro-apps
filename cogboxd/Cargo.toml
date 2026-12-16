@@ -1,0 +1,19 @@
+[package]
+name = "cogboxd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cogbox device daemon: HID shifter and I/O shell for cogbox-sim"
+
+[[bin]]
+name = "cogboxd"
+path = "src/main.rs"
+
+[dependencies]
+cogbox-sim = { path = "../cogbox-sim" }
+syncro-protocol.workspace = true
+# libc: evdev/input ioctls, open flags
+# evdev: stick read + force feedback upload/play
+evdev.workspace = true
+libc.workspace = true
+syncro-common = { path = "../syncro-common" }

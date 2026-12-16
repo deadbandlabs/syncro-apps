@@ -1,0 +1,10 @@
+[package]
+name = "syncro-common"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Board-side helpers shared by the daemons (cogboxd, tierodd, xferd)"
+
+[dependencies]
+# libc: fcntl, ioctl, signal, errno values
+libc.workspace = true

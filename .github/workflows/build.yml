@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+#
+# CI for syncro-apps: cross-compile the ARM release binary, run the
+# x86_64 unit/integration test suite, and lint (fmt + clippy + doc)
+#
+# Reuses dbl-buildroot's shared setup-nix composite action
+# (Nix + Cachix bring-up, credential stripping for non-github.com runners)
+# pinned to the same ref used by syncro-os.
+---
+name: Build
+
+"on":
+  push:
+    branches:
+      - main
+      - "release/*"
+      - "dev/**"
+  pull_request:
+  workflow_dispatch:
+
+"jobs":
+  arm-release:
+    name: Build Arm release binary (nix)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Cache Nix store
+        uses: actions/cache@v4
+        with:
+          path: |
+            /nix
+            ~/.cache/nix
+          key: nix-${{ hashFiles('flake.lock', 'Cargo.lock') }}
+          restore-keys: nix-
+
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@25b658ce7f6d7f021db35e751a8d77ff55265a3f
+        with:
+          max-jobs: '4'
+          cores: '0'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
+      - name: Build release binary
+        shell: bash
+        run: nix build . --print-build-logs
+
+      - name: Verify target triple
+        shell: bash
+        run: |
+          set -euo pipefail
+          # .cargo/config pins armv7-unknown-linux-gnueabihf (EABIHF ELF)
+          for b in result/bin/*; do
+            bin="$(readlink -f "$b")"
+            echo "binary: $bin"
+            file "$bin" | tee /tmp/file.out
+            grep -q 'ELF 32-bit LSB.*ARM' /tmp/file.out
+          done
+
+      - name: Stage release binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          for b in result/bin/*; do
+            cp -L "$(readlink -f "$b")" artifacts/
+          done
+          file artifacts/*
+
+      - name: Upload release binaries
+        continue-on-error: true
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        with:
+          name: syncro-apps-armv7-release
+          path: |
+            artifacts/*
+          if-no-files-found: error
+
+  # syncro-os rootfs overlays to cachix
+  # Pins: main last 10, release/* forever
+  publish-overlays:
+    name: Publish rootfs overlays to Cachix
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+    needs: arm-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Cache Nix store
+        uses: actions/cache@v4
+        with:
+          path: |
+            /nix
+            ~/.cache/nix
+          key: nix-${{ hashFiles('flake.lock', 'Cargo.lock') }}
+          restore-keys: nix-
+
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@25b658ce7f6d7f021db35e751a8d77ff55265a3f
+        with:
+          max-jobs: '4'
+          cores: '0'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
+      - name: Push + pin overlays
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_NAME" = main ]; then
+            pin=(--pin --keep-revisions 10)
+          else
+            # release/v1.2 -> -release-v1.2
+            pin=(--pin --pin-suffix "-${REF_NAME//\//-}")
+          fi
+          nix run .#publish-overlays -- --out overlays.json "${pin[@]}"
+
+      - name: Upload overlays.json
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        with:
+          name: syncro-apps-overlays
+          path: overlays.json
+          if-no-files-found: error
+
+  x86-tests:
+    name: Run x86_64 unit + integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Cache Nix store
+        uses: actions/cache@v4
+        with:
+          path: |
+            /nix
+            ~/.cache/nix
+          key: nix-${{ hashFiles('flake.lock', 'Cargo.lock') }}
+          restore-keys: nix-
+
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@25b658ce7f6d7f021db35e751a8d77ff55265a3f
+        with:
+          max-jobs: '4'
+          cores: '0'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
+      - name: cargo test
+        shell: bash
+        run: |
+          nix develop .#default --command \
+            cargo test --workspace --target x86_64-unknown-linux-gnu -- --nocapture
+
+  lint:
+    name: Lint (fmt + clippy + doc)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Cache Nix store
+        uses: actions/cache@v4
+        with:
+          path: |
+            /nix
+            ~/.cache/nix
+          key: nix-${{ hashFiles('flake.lock', 'Cargo.lock') }}
+          restore-keys: nix-
+
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@25b658ce7f6d7f021db35e751a8d77ff55265a3f
+        with:
+          max-jobs: '4'
+          cores: '0'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
+      - name: cargo fmt
+        shell: bash
+        run: |
+          nix develop .#default --command \
+            cargo fmt --all -- --check
+
+      - name: cargo clippy
+        shell: bash
+        run: |
+          nix develop .#default --command \
+            cargo clippy --workspace --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+
+      - name: cargo doc
+        shell: bash
+        run: |
+          nix develop .#default --command \
+            cargo doc --workspace --target x86_64-unknown-linux-gnu --no-deps
+        env:
+          RUSTDOCFLAGS: "-D warnings"

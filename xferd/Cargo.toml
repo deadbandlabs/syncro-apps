@@ -1,0 +1,16 @@
+[package]
+name = "syncro-xferd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Device daemon: XFER file mover on /run/syncro/hid/xfer (usage page 0xFF01)."
+
+[[bin]]
+name = "xferd"
+path = "src/main.rs"
+
+[dependencies]
+syncro-protocol.workspace = true
+# libc: poll(2), statvfs(3)
+libc.workspace = true
+syncro-common = { path = "../syncro-common" }

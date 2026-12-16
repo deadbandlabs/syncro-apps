@@ -1,0 +1,74 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# Cogbox gadget hook, run by syncro-os usb-gadget-setup as `gadget-functions $G`
+# Sets product identity and creates app HID functions under $G/functions
+set -eu
+
+G=${1:?usage: gadget-functions GADGET_DIR}
+
+# TODO: register allocated PID
+# pid.codes prototype/test PID (https://pid.codes/1209/000D/)
+echo 0x1209 >"$G/idVendor"
+echo 0x000D >"$G/idProduct"
+mkdir -p "$G/strings/0x409"
+echo "Syncro H-Shifter" >"$G/strings/0x409/product"
+
+# hid_function DIR REPORT_LENGTH DESC INTERFACE_NAME
+hid_function() {
+  mkdir -p "$1"
+  echo 0 >"$1/protocol" # 0 = none (generic)
+  echo 0 >"$1/subclass"
+  echo "$2" >"$1/report_length"
+  printf '%b' "$3" >"$1/report_desc"
+  # Set interface name if f_hid patch present
+  if [ -e "$1/interface_name" ]; then
+    echo "$4" >"$1/interface_name"
+  fi
+}
+
+# Joystick with 32 buttons + 16-bit slider (handbrake)
+#   05 01           Usage Page (Generic Desktop)
+#   09 04           Usage (Joystick)
+#   A1 01           Collection (Application)
+#   05 09             Usage Page (Button)
+#   19 01             Usage Minimum (Button 1)
+#   29 20             Usage Maximum (Button 32)
+#   15 00             Logical Minimum (0)
+#   25 01             Logical Maximum (1)
+#   75 01             Report Size (1 bit)
+#   95 20             Report Count (32)
+#   81 02             Input (Data,Var,Abs)
+#   05 01             Usage Page (Generic Desktop)
+#   09 36             Usage (Slider)
+#   15 00             Logical Minimum (0)
+#   27 FF FF 00 00    Logical Maximum (65535)
+#   75 10             Report Size (16 bits)
+#   95 01             Report Count (1)
+#   81 02             Input (Data,Var,Abs)
+#   C0              End Collection
+BUTTONS_DESC='\x05\x01\x09\x04\xa1\x01\x05\x09\x19\x01\x29\x20\x15\x00\x25\x01\x75\x01\x95\x20\x81\x02\x05\x01\x09\x36\x15\x00\x27\xff\xff\x00\x00\x75\x10\x95\x01\x81\x02\xc0'
+# 32 buttons (4 B) + 1 slider (2 B)
+hid_function "$G/functions/hid.buttons" 6 "$BUTTONS_DESC" "Syncro H-Shifter"
+# D+ off until cogboxd issues GADGET_HID_ACTIVATE on both functions
+# Never activated -> syncro-os composes OS-only after 30 s
+echo 1 >"$G/functions/hid.buttons/deferred"
+
+# Vendor channel (telemetry, mode, params), SimHub plugin only (usage page 0xFF00)
+# Interrupt OUT endpoint (output item 91 02), no ep0 control transfers
+# Bidirectional 64-byte reports, payload = 1-byte type + 1-byte version + data
+#   06 00 FF  Usage Page (Vendor 0xFF00)
+#   09 01     Usage 1
+#   A1 01     Collection (Application)
+#   09 02       Usage 2
+#   15 00       Logical Minimum (0)
+#   26 FF 00    Logical Maximum (255)
+#   75 08       Report Size (8 bits)
+#   95 40       Report Count (64)
+#   81 02       Input  (Data,Var,Abs)
+#   09 03       Usage 3
+#   91 02       Output (Data,Var,Abs)
+#   C0        End Collection
+VENDOR_DESC='\x06\x00\xff\x09\x01\xa1\x01\x09\x02\x15\x00\x26\xff\x00\x75\x08\x95\x40\x81\x02\x09\x03\x91\x02\xc0'
+hid_function "$G/functions/hid.vendor" 64 "$VENDOR_DESC" "Syncro Comms"
+echo 1 >"$G/functions/hid.vendor/deferred"

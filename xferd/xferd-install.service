@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+[Unit]
+Description=Install RAUC bundles from xferd
+# Started by xferd-install.path
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/syncro/xferd-install
+# Hung install, pushes stay Busy until reboot
+TimeoutStartSec=15min

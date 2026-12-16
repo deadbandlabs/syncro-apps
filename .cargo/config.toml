@@ -1,0 +1,9 @@
+# Cross to the MYD-YF135 (Cortex-A7, NEON/VFPv4, glibc).
+# The linker is the Buildroot SDK gcc, injected by the flake devShell as
+#   CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=<sdk>/bin/arm-buildroot-linux-gnueabihf-gcc
+# (config.toml can't interpolate a nix store path, so it comes from the env).
+[build]
+target = "armv7-unknown-linux-gnueabihf"
+
+[target.armv7-unknown-linux-gnueabihf]
+rustflags = ["-Ctarget-cpu=cortex-a7"]

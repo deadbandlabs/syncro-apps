@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Syncro tierod daemon
+# Uses HID gadget endpoints
+# * /run/syncro/hid/ffb (PID force feedback <- host, wheel axis -> host)
+# * /run/syncro/hid/vendor (telemetry <- host)
+# hid.ffb deferred, USB disabled until activated by service
+# syncro-os falls back to OS-only after 30 s
+# Skip basic.target to launch as early as possible
+DefaultDependencies=no
+After=usb-gadget.service systemd-journald.socket
+# Gadget restart (OS-only fallback, recompose) stops and restarts daemon
+BindsTo=usb-gadget.service
+Conflicts=shutdown.target
+Before=shutdown.target
+# Runs merged app binaries, restarts with app changes
+PartOf=systemd-sysext.service
+After=systemd-sysext.service
+
+[Service]
+ExecStart=/usr/bin/tierodd
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,55 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# xferd-install: install a RAUC bundle from xferd (xferd-install.path)
+#
+# Installs one bundle per run, re-fires if multiple bundles are present
+# App bundles activate live (app-post-install), OS bundles require reboot
+# State for xferd (push Busy, XFER_INFO INSTALL* keys) in /run/xferd:
+#   install.lock     held while installing, through the reboot
+#   install.log      rauc output
+#   install.rc       exit code
+#   allow-downgrade  set by xferd from push flag
+set -u
+
+SPOOL=/tmp/syncro-xfer/firmware
+RUN=/run/xferd
+b=
+
+mkdir -p "$RUN"
+exec 9>"$RUN/install.lock"
+flock 9
+
+# Never keep a bundle on the RAM-based spool
+trap '[ -z "$b" ] || rm -f "$b"' EXIT
+trap 'exit 1' INT TERM HUP
+
+for f in "$SPOOL"/*.raucb; do
+  [ -e "$f" ] && b=$f && break
+done
+[ -n "$b" ] || exit 0
+
+rm -f "$RUN/install.rc"
+: >"$RUN/install.log"
+if [ -e "$RUN/allow-downgrade" ]; then
+  rm -f "$RUN/allow-downgrade"
+  export DBL_ALLOW_DOWNGRADE=1 # read by RAUC pre-install guard
+fi
+reboot=0
+if info=$(rauc info --output-format=shell "$b" 2>>"$RUN/install.log"); then
+  # Any image except app artifact applies on reboot
+  printf '%s\n' "$info" | grep '^RAUC_IMAGE_CLASS_' | grep -qv "='apps'$" && reboot=1
+  rauc install "$b" >>"$RUN/install.log" 2>&1
+  rc=$?
+else
+  rc=1
+fi
+rm -f "$b"
+echo "xferd-install: ${b##*/} rc=$rc reboot=$reboot"
+[ "$rc" = 0 ] || tail -n 5 "$RUN/install.log"
+b=
+echo "$rc" >"$RUN/install.rc"
+
+# Lock stays held (fd 9), pushes return Busy until the drops
+[ "$rc" = 0 ] && [ "$reboot" = 1 ] && systemctl reboot
+exit 0

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+[Unit]
+Description=Watch xferd spool for RAUC bundle installation
+RequiresMountsFor=/tmp
+
+[Path]
+# xferd renames into place after verify
+PathExistsGlob=/tmp/syncro-xfer/firmware/*.raucb
+Unit=xferd-install.service
+
+[Install]
+WantedBy=multi-user.target
