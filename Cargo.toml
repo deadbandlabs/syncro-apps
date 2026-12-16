@@ -3,11 +3,11 @@ resolver = "2"
 members = ["cogbox-sim", "cogboxd", "syncro-common", "tierod-sim", "tierodd", "xferd"]
 
 # Local co-dev: uncomment while protocol developed pre-tag
-# [patch."https://git.dbl.sh/deadbandinc/syncro-protocol"]
+# [patch."https://github.com/deadbandlabs/syncro-protocol"]
 # syncro-protocol = { path = "../syncro-protocol" }
 
 [workspace.dependencies]
-syncro-protocol = { git = "https://git.dbl.sh/deadbandinc/syncro-protocol", tag = "v0.8.0" }
+syncro-protocol = { git = "https://github.com/deadbandlabs/syncro-protocol", rev = "cf3b52ebb2244f437473a0b70aa5f87208cc09aa" }
 # Pinned from Damper/Inertia condition payload (PR #169) (waiting on 0.14 release)
 evdev = { git = "https://github.com/emberian/evdev", rev = "f90916dbecaf46efd54df27ac19d839d2c499dff" }
 libc = "0.2"

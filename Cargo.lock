@@ -101,7 +101,7 @@ dependencies = [
 [[package]]
 name = "syncro-protocol"
 version = "0.8.0"
-source = "git+https://git.dbl.sh/deadbandinc/syncro-protocol?tag=v0.8.0#39bf88a9fb31d10794580529bda444911bb4055e"
+source = "git+https://github.com/deadbandlabs/syncro-protocol?rev=cf3b52ebb2244f437473a0b70aa5f87208cc09aa#cf3b52ebb2244f437473a0b70aa5f87208cc09aa"
 
 [[package]]
 name = "syncro-xferd"

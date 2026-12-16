@@ -17,7 +17,7 @@ Device-side apps for Syncro, including `xferd` HID file transfer and utility pro
 | `cogboxd` | thin I/O shell: evdev + `/run/syncro/hid/{buttons,vendor}` | std | cogbox-sim, syncro-protocol, evdev, libc |
 | `xferd` (package `syncro-xferd`) | XFER file mover on `/run/syncro/hid/xfer` (usage page `0xFF01`). | std | syncro-protocol, libc |
 
-Shared HID wire protocol in [`syncro-protocol`](https://git.dbl.sh/deadbandinc/syncro-protocol)
+Shared HID wire protocol in [`syncro-protocol`](https://github.com/deadbandlabs/syncro-protocol)
 
 ## Build
 
